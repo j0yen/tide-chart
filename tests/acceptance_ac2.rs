@@ -13,10 +13,73 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::doc_markdown)]
 
+use std::fs;
+use std::process::Command;
+use tempfile::TempDir;
+
 #[test]
 fn acceptance_ac2() {
-    // edit-agent: replace this stub with a real assertion. The
-    // panic keeps the test failing until you do, so the loop
-    // sees a real Stage 3 signal.
-    panic!("AC AC2 not yet implemented — see file header");
+    let root = TempDir::new().unwrap();
+    let events_dir = root.path().join("events");
+    fs::create_dir_all(&events_dir).unwrap();
+
+    // Fixture spanning many of the last 24 hours so chart has data to bin.
+    let now = chrono::Utc::now();
+    let mut lines = Vec::new();
+    for hour_ago in 0..24 {
+        let ts = now - chrono::Duration::hours(hour_ago) - chrono::Duration::minutes(5);
+        for kind in ["syscall", "exec", "open", "close"] {
+            lines.push(format!(
+                r#"{{"ts":"{}","kind":"{}"}}"#,
+                ts.to_rfc3339(),
+                kind
+            ));
+        }
+    }
+    fs::write(events_dir.join("trace.ndjson"), lines.join("\n")).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_tide-chart");
+    let collect = Command::new(bin)
+        .args(["collect", "--root"])
+        .arg(root.path())
+        .output()
+        .unwrap();
+    assert_eq!(collect.status.code(), Some(0), "collect failed: {}", String::from_utf8_lossy(&collect.stderr));
+
+    let chart = Command::new(bin)
+        .args(["chart", "--today", "--root"])
+        .arg(root.path())
+        .output()
+        .unwrap();
+    assert_eq!(
+        chart.status.code(),
+        Some(0),
+        "chart failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&chart.stdout),
+        String::from_utf8_lossy(&chart.stderr)
+    );
+
+    let out = String::from_utf8(chart.stdout).unwrap();
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 4, "expected 4 lines, got {}: {out:?}", lines.len());
+
+    // Allowed glyphs for the intensity cells.
+    let allowed = ['\u{2581}', '\u{2582}', '\u{2583}', '\u{2584}', '\u{2585}', '\u{2586}', '\u{2587}', '\u{2588}'];
+
+    let expected_labels = ["focus", "frag", "velocity", "surprise"];
+    for (i, line) in lines.iter().enumerate() {
+        let label_field: String = line.chars().take(8).collect();
+        let expected = format!("{:>8}", expected_labels[i]);
+        assert_eq!(label_field, expected, "row {i} label mismatch: {line:?}");
+        // After label + single space, 24 cells follow.
+        let after: String = line.chars().skip(9).collect();
+        let cells: Vec<char> = after.chars().collect();
+        assert_eq!(cells.len(), 24, "row {i} should have 24 cells, got {}: {after:?}", cells.len());
+        for c in &cells {
+            assert!(
+                allowed.contains(c) || *c == '.' || *c == '+' || *c == '*' || *c == '#',
+                "row {i} has non-allowed glyph {c:?}"
+            );
+        }
+    }
 }

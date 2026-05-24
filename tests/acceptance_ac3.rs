@@ -13,10 +13,29 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::doc_markdown)]
 
+use std::process::Command;
+use tempfile::TempDir;
+
 #[test]
 fn acceptance_ac3() {
-    // edit-agent: replace this stub with a real assertion. The
-    // panic keeps the test failing until you do, so the loop
-    // sees a real Stage 3 signal.
-    panic!("AC AC3 not yet implemented — see file header");
+    let root = TempDir::new().unwrap();
+    let bin = env!("CARGO_BIN_EXE_tide-chart");
+    let out = Command::new(bin)
+        .args(["chart", "--today", "--root"])
+        .arg(root.path())
+        .output()
+        .unwrap();
+    assert_ne!(out.status.code(), Some(0), "expected non-zero exit on missing tide.db");
+
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let missing_path = root.path().join("tide.db");
+    assert!(
+        stderr.contains(&missing_path.display().to_string()),
+        "stderr should mention missing path {}, got: {stderr}",
+        missing_path.display()
+    );
+    assert!(
+        stderr.contains("run collect first"),
+        "stderr should suggest 'run collect first', got: {stderr}"
+    );
 }
