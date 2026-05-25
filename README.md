@@ -2,6 +2,24 @@
 
 > Have an instrument-like, glanceable view of the laptop-day's rhythm so the shape of a day (focus/fragmentation/velocity/surprise) becomes legible information instead of merely lived experience.
 
+## Install
+
+### One-liner
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/j0yen/tide-chart/main/install.sh | bash
+```
+
+### Manual
+
+```sh
+git clone --depth 1 https://github.com/j0yen/tide-chart.git
+cd tide-chart
+./install.sh
+```
+
+Installs the `tide-chart` binary via `cargo install --path . --locked`. Requires `cargo` / `rustc 1.85+` and `git`. Built binary lands in `~/.cargo/bin/`.
+
 ## Why
 
 Have an instrument-like, glanceable view of the laptop-day's rhythm so the shape of a day (focus/fragmentation/velocity/surprise) becomes legible information instead of merely lived experience. Phase 0 proves the data pipeline + signal calibration in terminal before committing to e-ink hardware (Phase 2).
